@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grecian Computer dial puzzle</title>
+<meta name="description" content="Turn the dials of the Grecian Computer puzzle until every column adds up to 42, see the five dials taken apart, and watch code try all 20,736 settings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Libre+Franklin:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* White page, black ink, thin rules. Color belongs to the five dials and to the green of a finished column. */
+  :root{
+    color-scheme:light;
+    --paper:#FFFFFF; --ink:#121212; --mute:#5F5F5F; --rule:#D9D9D9; --wash:#F4F4F1;
+    --good:#2F9E5A;
+    --d1:#ECE9E1; --d2:#F3D56B; --d3:#EE8D6E; --d4:#8FB6E6; --d5:#27365F;
+    --display:'Young Serif',Georgia,'Times New Roman',serif;
+    --ui:'Libre Franklin','Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;line-height:1.1;text-wrap:balance}
+  h2{font-size:clamp(28px,4vw,38px)}
+  h3{font-size:22px}
+  p{margin:0}
+  a{color:var(--ink);text-underline-offset:3px}
+  button{font:inherit;color:inherit}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B6CB0;outline-offset:2px}
+  .page{max-width:1080px;margin:0 auto;padding:0 20px 64px}
+  section{padding:38px 0;border-top:1px solid var(--rule)}
+  .text{max-width:60ch}
+  .text p + p{margin-top:12px}
+  .small{font-size:15px;color:var(--mute)}
+  .btn{border:1.5px solid var(--ink);background:var(--paper);border-radius:999px;padding:11px 22px;font-weight:600;cursor:pointer;min-height:46px}
+  .btn.solid{background:var(--ink);color:var(--paper)}
+  .btn:active{opacity:.75}
+  .actions{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{width:20px;height:20px;border-radius:3px;flex:none;display:inline-block}
+
+  header{padding:44px 0 30px}
+  header h1{font-size:clamp(40px,8vw,76px);letter-spacing:-.015em}
+  header p{font-size:clamp(18px,2.2vw,22px);margin-top:14px;max-width:32ch}
+  header small{display:block;margin-top:12px;font-size:15px;color:var(--mute)}
+
+  /* The puzzle: dials on the left, table and controls on the right (stacked on a phone) */
+  .puzzle{display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
+  @media (min-width:900px){.puzzle{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:start}}
+  .board{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+  #dials{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
+  svg text{font-family:var(--ui);font-weight:800;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums;pointer-events:none}
+  .cell{stroke:var(--paper);stroke-width:1.5;stroke-linejoin:round}
+  .well{fill:none;stroke:#6B6B6B;stroke-width:2.5;opacity:1;stroke-linejoin:round;pointer-events:none}
+  .spoke{stroke:var(--paper);stroke-width:8;pointer-events:none}
+  .sum circle{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+  .sum text{fill:var(--ink);font-size:22px}
+  .sum.ok circle{fill:var(--good);stroke:var(--good)}
+  .sum.ok text{fill:#fff}
+  .hit{fill:transparent;cursor:grab;touch-action:none}
+  svg.drag .hit{cursor:grabbing}
+  .hub{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+  .hubtext{fill:var(--ink);font-size:30px}
+  #dials.done .hub{fill:var(--good);stroke:var(--good)}
+  #dials.done .hubtext{fill:#fff}
+  .score{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+  .pips{display:flex;gap:4px}
+  .pips i{width:15px;height:15px;border:1.5px solid var(--ink);border-radius:2px;background:var(--paper)}
+  .pips i.on{background:var(--good);border-color:var(--good)}
+  #status{font-weight:700}
+  #status.ok{color:var(--good)}
+
+  .grid{display:grid;grid-template-columns:54px repeat(12,minmax(0,1fr));gap:2px;font-variant-numeric:tabular-nums}
+  .grid span{display:flex;align-items:center;justify-content:center;height:30px;font-size:14px;font-weight:700;border-radius:3px}
+  .grid .w{box-shadow:inset 0 0 0 2px #6B6B6B}
+  .grid .h{font-weight:500;color:var(--mute);font-size:12px;height:20px}
+  .grid .l{font-weight:500;color:var(--mute);font-size:12px;justify-content:flex-start}
+  .grid .s{border:1.5px solid var(--ink);margin-top:3px}
+  .grid .s.ok{background:var(--good);border-color:var(--good);color:#fff}
+  .grid .l.sl{margin-top:3px;font-weight:700;color:var(--ink)}
+
+  .turn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper);cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
+  .turn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .turn:active{background:var(--ink);color:var(--paper)}
+  .legend{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 26px;font-size:15px}
+  .legend li{display:flex;align-items:center;gap:8px}
+  .legend i{width:26px;height:18px;border-radius:3px;flex:none}
+  .legend .dash{border:1.5px dashed var(--mute)}
+  .board .small{text-align:center;max-width:44ch}
+
+  /* How it is built: words beside a small ring-by-ring list, then the five dials across the full width */
+  .built{display:grid;gap:26px;grid-template-columns:minmax(0,1fr);margin-top:44px;padding-top:34px;border-top:1px solid var(--rule)}
+  @media (min-width:900px){.built{grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:52px;align-items:center}}
+  .reach{border-top:1.5px solid var(--ink)}
+  .reach div{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .reach b{width:108px;flex:none;font-weight:600}
+  .reach i.top{outline:2px solid var(--ink);outline-offset:1px}
+  .reach span{display:flex;gap:6px}
+  .reach em{font-style:normal;color:var(--mute);font-size:15px;margin-left:auto}
+  .cell.covered{fill:#2A2A2A}
+  text.covered{fill:#A8A8A8}
+  .discs{display:grid;gap:30px 20px;grid-template-columns:minmax(0,1fr);margin-top:22px;align-items:end}
+  @media (min-width:520px){.discs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (min-width:680px){.discs{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+  @media (min-width:900px){.discs{gap:20px}}
+  .disc{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .disc svg{display:block;height:auto;max-width:100%}
+  .disc b{font-weight:700}
+  .disc span{display:block;font-size:14px;color:var(--mute)}
+  .disc .turns{display:flex;gap:8px;justify-content:center;margin-top:2px}
+  .solo .hit{touch-action:auto}
+  .solo .off{opacity:.16}
+  .colmark{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round;pointer-events:none}
+  .sum{cursor:pointer}
+  .sum.on circle{stroke-width:4;stroke:var(--ink)}
+  .gap{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:5 5}
+
+  /* Solving it: the story and the steps on the left, the running search on the right */
+  .solve{display:grid;gap:30px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+  @media (min-width:900px){.solve{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:52px;align-items:start}}
+  .steps{margin:16px 0 0;padding:0;list-style:none;counter-reset:s}
+  .steps li{counter-increment:s;display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .steps li:first-child{border-top:1.5px solid var(--ink)}
+  .steps li::before{content:counter(s);font-family:var(--display);font-size:22px;line-height:1.15;width:18px;flex:none}
+  .run{border:1.5px solid var(--ink);padding:20px;display:flex;flex-direction:column;gap:14px}
+  .odo{display:flex;gap:0}
+  .odo div{flex:1;max-width:84px;text-align:center}
+  .odo b{display:flex;align-items:center;justify-content:center;height:58px;background:var(--ink);color:var(--paper);border-right:2px solid var(--paper);font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+  .odo b.move{color:var(--ink);box-shadow:inset 0 0 0 4px var(--ink)}
+  .odo b.move.dark{color:#fff;box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5.5px var(--ink)}
+  .odo div.moved span{font-weight:700;color:var(--ink)}
+  .odo div:first-child b{border-radius:6px 0 0 6px}
+  .odo div:last-child b{border-radius:0 6px 6px 0;border-right:none}
+  .odo span{font-size:12px;color:var(--mute)}
+  .count b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .count span{color:var(--mute)}
+  .bar{height:4px;background:var(--wash)}
+  .bar i{display:block;height:100%;width:0;background:var(--ink)}
+  #say{min-height:4.7em;font-weight:600}
+  #say.ok{color:var(--good)}
+  footer{border-top:1px solid var(--rule);padding-top:22px;color:var(--mute);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 18px}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>The Grecian Computer</h1>
+  <p>A wooden puzzle with five dials. Turn them until all 12 columns add up to 42.</p>
+  <small>Shabab Ahmed</small>
+</header>
+
+<section class="puzzle" aria-label="The puzzle">
+  <div class="board">
+    <svg id="dials" viewBox="-336 -336 672 672" role="img" aria-label="The five stacked dials seen from above"></svg>
+    <div class="score">
+      <div class="pips" id="pips" aria-hidden="true"></div>
+      <p id="status" aria-live="polite"></p>
+    </div>
+    <p class="small">Drag a dial to turn it. Each circle at the rim is the sum of the four numbers in line with it.</p>
+  </div>
+  <div class="panel">
+    <div>
+      <p class="small" style="margin-bottom:8px">The table reads the puzzle clockwise from the top. Each column lists its four showing numbers and their sum. A grey outline marks a number that shows through a hole.</p>
+      <div class="grid" id="grid" aria-label="The numbers showing in each column and their sums"></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="mix" type="button">Mix up</button>
+      <button class="btn solid" id="solve" type="button">Show the answer</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Five dials</h2>
+  <p class="text" style="margin-top:10px">Dials 2 to 5 sit on top of Dial 1. Turning a dial here turns it in the puzzle too.</p>
+  <ul class="legend">
+    <li><i style="background:var(--d3)"></i>Lit: showing in the puzzle and counted in a sum</li>
+    <li><i style="background:#2A2A2A"></i>Dark: covered by a dial above and not counted</li>
+    <li><i class="dash"></i>Dashed: a hole</li>
+  </ul>
+  <p class="text" style="margin-top:12px" id="focusnote"></p>
+  <div class="discs" id="discs"></div>
+
+  <div class="built">
+    <div id="base"></div>
+    <div class="text">
+      <h3>Four rings</h3>
+      <p style="margin-top:10px">Each ring has a top dial. Where the top dial has a hole, the next dial down shows through.</p>
+      <div class="reach" id="reach" style="margin-top:16px"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Solving it</h2>
+  <div class="solve">
+    <div class="text">
+      <p>The puzzle can be solved by brute force. This means trying every possible rotation of the dials. There may be a cleverer approach to the problem, but brute force is the solution described below.</p>
+      <p>Only four dials need to turn. Turning all five together just spins the whole puzzle.</p>
+      <p>Each of the four dials has 12 positions, since the numbers sit in 12 columns. This gives 12 choices for Dial 2, 12 for Dial 3, 12 for Dial 4 and 12 for Dial 5, so there are 12 × 12 × 12 × 12 = 20,736 settings to try.</p>
+      <ol class="steps">
+        <li>Take the dials as they are now. Call that step 0 for every dial.</li>
+        <li>Work out which number shows in each spot and add up the 12 columns.</li>
+        <li>If some column is not 42, move to the next setting and go back to 2. The next setting is Dial 5 moved one more position. Once Dial 5 has been through all 12 positions, Dial 4 moves one position and Dial 5 goes through its 12 again. Dial 3 moves after Dial 4 has been through its 12, and Dial 2 moves last.</li>
+        <li>Finish when every column is 42 or all 20,736 settings have been tried.</li>
+      </ol>
+    </div>
+    <div class="run">
+      <div class="odo">
+        <div><b id="o2">00</b><span>Dial 2</span></div>
+        <div><b id="o3">00</b><span>Dial 3</span></div>
+        <div><b id="o4">00</b><span>Dial 4</span></div>
+        <div><b id="o5">00</b><span>Dial 5</span></div>
+      </div>
+      <p class="count"><b id="m-n">0</b> <span>of 20,736 tried</span></p>
+      <div class="bar"><i id="m-bar"></i></div>
+      <p id="say" aria-live="polite">The first few settings go slowly to help you follow.</p>
+      <div class="actions">
+        <button class="btn solid" id="run" type="button">Run the search</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <a href="https://github.com/sahmed95/Miscellaneous/tree/main/grecian-computer">Write-up and code</a>
+</footer>
+
+</div>
+<script>
+// ---------------------------------------------------------------------------
+// Puzzle data: each dial is 4 rings by 12 columns (ring 0 is the outer ring)
+// 0 marks a hole or a ring the dial does not have and dial 1 is the bottom dial
+// ---------------------------------------------------------------------------
+const DIALS = [
+  [[8,3,4,12,2,5,10,7,16,8,7,8],[4,4,6,6,3,3,14,14,21,21,9,9],[4,5,6,7,8,9,10,11,12,13,14,15],[11,11,14,11,14,11,14,14,11,14,11,14]],
+  [[0,6,0,10,0,10,0,1,0,9,0,12],[13,9,0,17,19,3,12,3,26,6,0,2],[0,14,12,3,8,9,0,9,20,12,3,6],[14,11,0,8,0,16,2,7,0,9,0,7]],
+  [[0,0,0,0,0,0,0,0,0,0,0,0],[0,16,0,9,0,5,0,10,0,8,0,22],[26,14,1,12,0,21,6,15,4,9,18,11],[4,5,0,7,8,9,13,9,7,13,21,17]],
+  [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,14,0,9,0,12,0,4,0,7,15],[0,11,11,6,11,0,6,17,7,3,0,6]],
+  [[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0],[0,6,0,10,0,7,0,15,0,8,0,3]]
+];
+const TARGET = 42, N = 12, RINGS = 4, TOTAL = 20736;
+const TEXT = ['#121212', '#121212', '#121212', '#121212', '#FFFFFF'];
+const R_IN = 50, R_W = 58, R_OUT = R_IN + R_W * RINGS, R_SUM = 310;
+
+// Outermost ring that each dial carries (listed for dial 1 to dial 5)
+const FIRST_RING = [0, 0, 1, 2, 3];
+
+// State: steps turned to the right for dials 1 to 5 (dial 1 never turns)
+// then the step each dial is heading to and the angle it is drawn at on the way there
+let rot = [0, 0, 0, 0, 0];
+let angle = rot.slice();
+let shown = rot.slice();
+let focus = null;  // column whose sum is picked out on the separate dials
+let pinned = false;
+let timer = null;
+let searching = false;
+let shownSetting = 0;
+
+const fmt = (n) => n.toLocaleString('en-US');
+const mod = (a) => ((a % N) + N) % N;
+
+// Number on dial d that sits in ring i of column j for the given turns
+const at = (d, i, j, r) => DIALS[d][i][mod(j - r[d])];
+
+// Number showing in ring i of column j and the dial it sits on
+function seen(i, j, r) {
+  for (let d = 4; d >= 0; d--) {
+    const v = at(d, i, j, r);
+    if (v) return { v, d };
+  }
+}
+function columnSum(j, r) {
+  let s = 0;
+  for (let i = 0; i < RINGS; i++) s += seen(i, j, r).v;
+  return s;
+}
+function hits(r) {
+  let n = 0;
+  for (let j = 0; j < N; j++) if (columnSum(j, r) === TARGET) n++;
+  return n;
+}
+
+// Setting number n (0 to 20,735) as turns of dials 2 to 5 (dial 5 turns fastest)
+const setting = (n) => [0, Math.floor(n / 1728) % 12, Math.floor(n / 144) % 12, Math.floor(n / 12) % 12, n % 12];
+
+// Check every setting once and remember how many columns read 42 in each
+const HITS = new Uint8Array(TOTAL);
+const ANSWERS = [];
+for (let n = 0; n < TOTAL; n++) {
+  HITS[n] = hits(setting(n));
+  if (HITS[n] === N) ANSWERS.push(n);
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('dials');
+const el = (name, attrs, parent) => {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+// Point at radius r and angle t (degrees clockwise from the top)
+const pt = (r, t) => [r * Math.sin(t * Math.PI / 180), -r * Math.cos(t * Math.PI / 180)];
+function sector(r1, r2, t1, t2) {
+  const [a, b] = pt(r2, t1), [c, d] = pt(r2, t2), [e, f] = pt(r1, t2), [g, h] = pt(r1, t1);
+  return `M${a} ${b}A${r2} ${r2} 0 0 1 ${c} ${d}L${e} ${f}A${r1} ${r1} 0 0 0 ${g} ${h}Z`;
+}
+const ringOuter = (i) => R_IN + R_W * (RINGS - i);
+
+// Draw one dial into a group with a colored block for each number and a dashed outline for each hole if asked
+function drawDial(d, parent, showHoles, withNumbers) {
+  const g = el('g', {}, parent);
+  g.labels = [];
+  for (let i = FIRST_RING[d]; i < RINGS; i++) for (let j = 0; j < N; j++) {
+    const v = DIALS[d][i][j];
+    const ro = ringOuter(i);
+    if (!v) {
+      if (showHoles) el('path', { class: 'gap', d: sector(ro - R_W + 5, ro - 5, j * 30 - 12, j * 30 + 12) }, g);
+      continue;
+    }
+    const block = el('path', { class: 'cell', d: sector(ro - R_W, ro, j * 30 - 15, j * 30 + 15), fill: `var(--d${d + 1})` }, g);
+    if (!withNumbers) continue;
+    const [x, y] = pt(ro - R_W / 2, j * 30);
+    const t = el('text', { x, y, fill: TEXT[d], 'font-size': 30 - i }, g);
+    t.textContent = v;
+    g.labels.push({ t, x, y, block, i, j });
+  }
+  return g;
+}
+
+// Turn a dial one step at a time when `target` is dragged (`pick` names the dial under the pointer)
+// A finger scrolls the page when touch is false
+function dragToTurn(target, frame, pick, touch) {
+  let grab = null;
+  const where = (e) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(frame.getScreenCTM().inverse());
+    const r = Math.hypot(p.x, p.y);
+    const t = (Math.atan2(p.x, -p.y) * 180 / Math.PI + 360) % 360;
+    return { r, t, ring: RINGS - 1 - Math.floor((r - R_IN) / R_W), col: mod(Math.round(t / 30)) };
+  };
+  target.addEventListener('pointerdown', (e) => {
+    if (!touch && e.pointerType === 'touch') return;
+    const w = where(e);
+    const d = pick(w);
+    if (d === null) return;
+    grab = { d, last: w.t, total: 0, steps: 0 };
+    stopSearch();
+    frame.classList.add('drag');
+    target.setPointerCapture(e.pointerId);
+  });
+  target.addEventListener('pointermove', (e) => {
+    if (!grab) return;
+    const t = where(e).t;
+    let delta = t - grab.last;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    grab.last = t;
+    grab.total += delta;
+    const steps = Math.round(grab.total / 30);
+    if (steps === grab.steps) return;
+    for (const k of moved(grab.d)) {
+      rot[k] = mod(rot[k] + steps - grab.steps);
+      angle[k] += steps - grab.steps;
+    }
+    grab.steps = steps;
+    render();
+  });
+  const release = () => { grab = null; frame.classList.remove('drag'); };
+  target.addEventListener('pointerup', release);
+  target.addEventListener('pointercancel', release);
+}
+
+// The stacked puzzle
+const dialGroups = DIALS.map((dial, d) => drawDial(d, svg, false, true));
+
+// Frames that mark a hole (a spot that shows a number from a dial underneath)
+const wells = el('g', {}, svg);
+
+// Fixed gaps between the 12 columns (drawn over the dials)
+for (let j = 0; j < N; j++) {
+  const [x1, y1] = pt(R_IN - 2, j * 30 + 15), [x2, y2] = pt(R_OUT + 2, j * 30 + 15);
+  el('line', { class: 'spoke', x1, y1, x2, y2 }, svg);
+}
+el('circle', { class: 'hub', r: R_IN - 5 }, svg);
+el('text', { class: 'hubtext', x: 0, y: 0 }, svg).textContent = '42';
+
+const sumEls = [];
+for (let j = 0; j < N; j++) {
+  const [x, y] = pt(R_SUM, j * 30);
+  const g = el('g', { class: 'sum' }, svg);
+  el('circle', { cx: x, cy: y, r: 22 }, g);
+  sumEls.push({ g, t: el('text', { x, y }, g) });
+  // Pointing at a sum picks its column and a tap keeps it picked until the next tap
+  g.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !pinned) { focus = j; render(); } });
+  g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinned) { focus = null; render(); } });
+  g.addEventListener('click', () => {
+    if (pinned && focus === j) { pinned = false; focus = null; } else { pinned = true; focus = j; }
+    render();
+  });
+}
+const mark = el('path', { class: 'colmark' }, svg);
+el('circle', { class: 'hit', r: R_OUT }, svg);
+
+// The five dials taken apart at the same scale as the puzzle
+const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg>';
+const RING_COUNT = ['bottom (four rings and no holes)', 'four rings', 'three rings', 'two rings', 'top (one ring)'];
+const discs = document.getElementById('discs');
+const soloGroups = [];
+const soloMarks = [];
+for (let d = 4; d >= 0; d--) {
+  const size = ringOuter(FIRST_RING[d]) + 6;
+  const box = document.createElement('div');
+  box.className = 'disc';
+  const s = el('svg', { class: 'solo', viewBox: `${-size} ${-size} ${2 * size} ${2 * size}`, role: 'img', 'aria-label': `Dial ${d + 1} on its own` });
+  s.style.width = (d === 0 ? 100 : size / (R_OUT + 6) * 100) + '%';
+  soloGroups[d] = drawDial(d, s, true, true);
+  soloMarks[d] = el('path', { class: 'colmark' }, s);
+  el('circle', { class: 'hub', r: R_IN - 5 }, s);
+  if (d > 0) dragToTurn(el('circle', { class: 'hit', r: size }, s), s, () => d, false);
+  box.appendChild(s);
+  const cap = document.createElement('p');
+  cap.innerHTML = `<b>Dial ${d + 1}</b><span>${RING_COUNT[d]}</span>`;
+  box.appendChild(cap);
+  const turns = document.createElement('div');
+  if (d > 0) {
+    turns.className = 'turns';
+    turns.innerHTML = `<button class="turn" type="button" aria-label="Turn dial ${d + 1} left">${ICON}</button>
+      <button class="turn" type="button" aria-label="Turn dial ${d + 1} right" style="transform:scaleX(-1)">${ICON}</button>`;
+    const [left, right] = turns.querySelectorAll('button');
+    left.addEventListener('click', () => turn(d, -1));
+    right.addEventListener('click', () => turn(d, 1));
+  }
+  box.appendChild(turns);
+  (d === 0 ? document.getElementById('base') : discs).appendChild(box);
+}
+
+// Which dials reach each ring
+const reach = document.getElementById('reach');
+['Outer ring', 'Second ring', 'Third ring', 'Inner ring'].forEach((name, i) => {
+  const row = document.createElement('div');
+  let chips = '';
+  for (let d = i + 1; d >= 0; d--) chips += `<i class="chip${d === i + 1 ? ' top' : ''}" style="background:var(--d${d + 1})" title="Dial ${d + 1}"></i>`;
+  row.innerHTML = `<b>${name}</b><span>${chips}</span><em>Dial ${i + 2} on top</em>`;
+  reach.appendChild(row);
+});
+
+// One square per column under the dials
+const pips = document.getElementById('pips');
+for (let j = 0; j < N; j++) pips.appendChild(document.createElement('i'));
+
+
+// Draw each dial at its current angle and keep its numbers upright
+// The drawn angle eases toward the step the dial sits on
+let drawing = false;
+const drawn = [null, null, null, null, null];
+function drawDials() {
+  let moving = false;
+  for (let d = 0; d < 5; d++) {
+    const gap = angle[d] - shown[d];
+    if (Math.abs(gap) < 0.01 || svg.classList.contains('fast')) shown[d] = angle[d];
+    else { shown[d] += gap * 0.3; moving = true; }
+    if (drawn[d] === shown[d]) continue;
+    drawn[d] = shown[d];
+    const a = shown[d] * 30;
+    for (const g of [dialGroups[d], soloGroups[d]]) {
+      g.setAttribute('transform', `rotate(${a})`);
+      g.labels.forEach((l) => l.t.setAttribute('transform', `rotate(${-a} ${l.x} ${l.y})`));
+    }
+  }
+  drawing = moving;
+  if (moving) requestAnimationFrame(drawDials);
+}
+function drawSoon() {
+  if (!drawing) { drawing = true; requestAnimationFrame(drawDials); }
+}
+
+function render() {
+  drawSoon();
+
+  // A spot is a hole when the highest dial that reaches its ring has no number there
+  wells.replaceChildren();
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < N; j++) {
+    if (seen(i, j, rot).d === i + 1) continue;
+    const ro = ringOuter(i), inset = 6, mid = ro - R_W / 2;
+    const half = 15 - (inset + 4) / mid * 180 / Math.PI;
+    el('path', { class: 'well', d: sector(ro - R_W + inset, ro - inset, j * 30 - half, j * 30 + half) }, wells);
+  }
+
+  // Darken a block on the separate dials when a dial above covers it
+  // Keep only the blocks that make the sum lit when a column is picked
+  soloGroups.forEach((g, d) => {
+    g.labels.forEach((l) => {
+      const col = mod(l.j + rot[d]);
+      const covered = seen(l.i, col, rot).d !== d;
+      const off = focus !== null && (col !== focus || covered);
+      l.block.classList.toggle('covered', covered);
+      l.t.classList.toggle('covered', covered);
+      l.block.classList.toggle('off', off);
+      l.t.classList.toggle('off', off);
+    });
+    const ro = ringOuter(FIRST_RING[d]);
+    soloMarks[d].setAttribute('d', focus === null ? '' : sector(R_IN, ro, focus * 30 - 15, focus * 30 + 15));
+  });
+  mark.setAttribute('d', focus === null ? '' : sector(R_IN, R_OUT, focus * 30 - 15, focus * 30 + 15));
+  document.getElementById('focusnote').textContent = focus === null
+    ? 'Tap a sum circle on the puzzle to see which four blocks make that sum.'
+    : `Column ${focus + 1} adds up to ${columnSum(focus, rot)}. Only the four blocks that make ${columnSum(focus, rot)} are lit now. Tap the same sum circle again to go back to the full view.`;
+
+  let n = 0;
+  for (let j = 0; j < N; j++) {
+    const s = columnSum(j, rot);
+    sumEls[j].t.textContent = s;
+    sumEls[j].g.classList.toggle('ok', s === TARGET);
+    sumEls[j].g.classList.toggle('on', j === focus);
+    if (s === TARGET) n++;
+  }
+  const status = document.getElementById('status');
+  const lead = '';
+  status.textContent = lead + (n === N ? 'The puzzle is solved: all 12 columns read 42.' : `${n} of 12 columns read 42`);
+  status.classList.toggle('ok', n === N);
+  svg.classList.toggle('done', n === N);
+  [...pips.children].forEach((p, k) => p.classList.toggle('on', k < n));
+  renderGrid();
+}
+
+// Lay out the showing numbers as a table with four numbers per column and a row of sums
+function renderGrid() {
+  const names = ['Outer', 'Second', 'Third', 'Inner'];
+  let html = '<span class="l h">Ring</span>';
+  for (let j = 0; j < N; j++) html += `<span class="h">${j + 1}</span>`;
+  for (let i = 0; i < RINGS; i++) {
+    html += `<span class="l">${names[i]}</span>`;
+    for (let j = 0; j < N; j++) {
+      const c = seen(i, j, rot);
+      html += `<span class="${c.d === i + 1 ? '' : 'w'}" style="background:var(--d${c.d + 1});color:${TEXT[c.d]}">${c.v}</span>`;
+    }
+  }
+  html += '<span class="l sl">Sum</span>';
+  for (let j = 0; j < N; j++) {
+    const sum = columnSum(j, rot);
+    html += `<span class="s${sum === TARGET ? ' ok' : ''}">${sum}</span>`;
+  }
+  document.getElementById('grid').innerHTML = html;
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+// Dials that move when dial d is turned
+const moved = (d) => [d];
+
+function turn(d, step) {
+  stopSearch();
+  for (const k of moved(d)) {
+    rot[k] = mod(rot[k] + step);
+    angle[k] += step;
+  }
+  render();
+}
+// Move every dial to a target setting by the shortest turn
+function goTo(target) {
+  for (let d = 1; d < 5; d++) {
+    let diff = mod(target[d] - rot[d]);
+    if (diff > 6) diff -= 12;
+    angle[d] += diff;
+    rot[d] = target[d];
+  }
+  render();
+}
+document.getElementById('solve').addEventListener('click', () => { stopSearch(); goTo(setting(ANSWERS[0])); });
+document.getElementById('mix').addEventListener('click', () => {
+  stopSearch();
+  let n;
+  do { n = Math.floor(Math.random() * TOTAL); } while (HITS[n] > 2);
+  goTo(setting(n));
+});
+
+// Dragging on the puzzle grabs the dial whose number shows under the pointer
+// A spot that shows the bottom dial grabs dial 2
+dragToTurn(svg.querySelector('.hit'), svg, (w) => (w.r < R_IN || w.ring < 0 || w.ring >= RINGS ? null : Math.max(1, seen(w.ring, w.col, rot).d)), true);
+
+// ---------------------------------------------------------------------------
+// The search animation
+// ---------------------------------------------------------------------------
+const say = document.getElementById('say');
+const runBtn = document.getElementById('run');
+const two = (v) => String(v).padStart(2, '0');
+const indexOf = (r) => r[1] * 1728 + r[2] * 144 + r[3] * 12 + r[4];
+let base = rot.slice();
+let lastShown = 0;
+
+// Setting reached after n steps of the counter (counted from the dials as they were)
+const reached = (n) => setting(n).map((v, d) => (d ? mod(base[d] + v) : 0));
+
+function show(n) {
+  rot = reached(n);
+  angle = rot.slice();
+  shown = rot.slice();
+  drawn.fill(null);
+  shownSetting = n;
+  render();
+  document.getElementById('m-n').textContent = fmt(n + 1);
+  // Light the box of every dial that turned to reach this setting
+  const now = setting(n), before = setting(lastShown);
+  lastShown = n;
+  now.forEach((v, d) => {
+    if (!d) return;
+    const box = document.getElementById('o' + (d + 1));
+    const lit = n > 0 && now[d] !== before[d];
+    box.textContent = two(v);
+    box.classList.toggle('move', lit);
+    box.classList.toggle('dark', lit && d === 4);
+    box.style.background = lit ? `var(--d${d + 1})` : '';
+    box.parentNode.classList.toggle('moved', lit);
+    box.nextElementSibling.textContent = lit ? `Dial ${d + 1} turned` : `Dial ${d + 1}`;
+  });
+  document.getElementById('m-bar').style.width = ((n + 1) / TOTAL * 100) + '%';
+}
+function stopSearch() {
+  if (timer === null) return;
+  clearTimeout(timer);
+  timer = null;
+  searching = false;
+  svg.classList.remove('fast');
+  runBtn.textContent = 'Run the search';
+  say.classList.remove('ok');
+  say.textContent = 'Search stopped.';
+}
+function runSearch() {
+  if (timer !== null) { stopSearch(); render(); return; }
+  runBtn.textContent = 'Stop';
+  searching = true;
+  say.classList.remove('ok');
+  svg.classList.remove('fast');
+  // Mix up a solved puzzle before the search starts
+  if (HITS[indexOf(rot)] === N) {
+    let m;
+    do { m = Math.floor(Math.random() * TOTAL); } while (HITS[m] > 2);
+    rot = setting(m);
+  }
+  lastShown = 0;
+  base = rot.slice();
+
+  // Bring the dials into view when they are off screen
+  const box = svg.getBoundingClientRect();
+  if (box.bottom < 120 || box.top > window.innerHeight - 120) svg.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Number of steps from here to the answer
+  let last = 0;
+  while (HITS[indexOf(reached(last))] !== N) last++;
+  const SLOW = 24;  // settings shown slowly before the search speeds up
+  const jump = Math.max(1, Math.ceil(last / 400));
+  let n = 0;
+
+  const tick = () => {
+    show(n);
+    const h = HITS[indexOf(rot)];
+    if (h === N) {
+      // Stop the search when every column is 42
+      timer = null;
+      searching = false;
+      svg.classList.remove('fast');
+      runBtn.textContent = 'Run the search again';
+      say.classList.add('ok');
+      say.textContent = 'The puzzle is solved: all 12 columns read 42. Letting the search run on through all 20,736 settings turns up no second answer.';
+      render();
+      return;
+    }
+    let wait;
+    if (n < SLOW) {
+      // Show the first settings slowly and name the dial that moves next
+      const next = n + 1;
+      const turnNext = next % 1728 === 0 ? 2 : next % 144 === 0 ? 3 : next % 12 === 0 ? 4 : 5;
+      const why = turnNext === 5 ? 'Dial 5 moves one position.' : `Dial ${turnNext + 1} has been through all 12 positions, so Dial ${turnNext} moves one position.`;
+      say.textContent = `${h} of 12 columns read 42. ${why}`;
+      wait = n < 3 ? 1600 : 800;
+      n++;
+    } else {
+      svg.classList.add('fast');
+      say.textContent = 'Now the same check at full speed.';
+      wait = 16;
+      n = Math.min(n + jump, last);
+    }
+    timer = setTimeout(tick, wait);
+  };
+
+  tick();
+}
+runBtn.addEventListener('click', runSearch);
+
+render();
+</script>
+</body>
+</html>
