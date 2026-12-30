@@ -90,7 +90,7 @@
 
   /* How it is built: words beside a small ring-by-ring list, then the five dials across the full width */
   .built{display:grid;gap:26px;grid-template-columns:minmax(0,1fr);margin-top:44px;padding-top:34px;border-top:1px solid var(--rule)}
-  @media (min-width:900px){.built{grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:52px;align-items:center}}
+  @media (min-width:900px){.built{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:52px;align-items:center}}
   .reach{border-top:1.5px solid var(--ink)}
   .reach div{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule)}
   .reach b{width:108px;flex:none;font-weight:600}
@@ -101,8 +101,8 @@
   text.covered{fill:#A8A8A8}
   .discs{display:grid;gap:30px 20px;grid-template-columns:minmax(0,1fr);margin-top:22px;align-items:end}
   @media (min-width:520px){.discs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media (min-width:680px){.discs{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
-  @media (min-width:900px){.discs{gap:20px}}
+  @media (min-width:760px){.discs{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}}
+  @media (min-width:1000px){.discs{gap:18px}}
   .disc{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
   .disc svg{display:block;height:auto;max-width:100%}
   .disc b{font-weight:700}
@@ -183,12 +183,11 @@
   <div class="discs" id="discs"></div>
 
   <div class="built">
-    <div id="base"></div>
     <div class="text">
       <h3>Four rings</h3>
       <p style="margin-top:10px">Each ring has a top dial. Where the top dial has a hole, the next dial down shows through.</p>
-      <div class="reach" id="reach" style="margin-top:16px"></div>
     </div>
+    <div class="reach" id="reach"></div>
   </div>
 </section>
 
@@ -417,7 +416,7 @@ for (let d = 4; d >= 0; d--) {
   const box = document.createElement('div');
   box.className = 'disc';
   const s = el('svg', { class: 'solo', viewBox: `${-size} ${-size} ${2 * size} ${2 * size}`, role: 'img', 'aria-label': `Dial ${d + 1} on its own` });
-  s.style.width = (d === 0 ? 100 : size / (R_OUT + 6) * 100) + '%';
+  s.style.width = (size / (R_OUT + 6) * 100) + '%';
   soloGroups[d] = drawDial(d, s, true, true);
   soloMarks[d] = el('path', { class: 'colmark' }, s);
   el('circle', { class: 'hub', r: R_IN - 5 }, s);
@@ -435,8 +434,9 @@ for (let d = 4; d >= 0; d--) {
     left.addEventListener('click', () => turn(d, -1));
     right.addEventListener('click', () => turn(d, 1));
   }
+  if (d === 0) turns.style.height = '44px';
   box.appendChild(turns);
-  (d === 0 ? document.getElementById('base') : discs).appendChild(box);
+  discs.appendChild(box);
 }
 
 // Which dials reach each ring
